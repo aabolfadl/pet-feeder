@@ -1,0 +1,67 @@
+ENTITY petFeeder IS:
+	PORT (  
+		inCount: IN std_logic_vector(6 downto 0);
+		bars_per_time: IN std_logic_vector(2 downto 0);
+		outDisplayLeft: OUT std_logic_vector(6 downto 0); --T2
+		outDisplayRight: OUT std_logic_vector(6 downto 0);--Y
+		outDisplayE: OUT std_logic_vector(6 downto 0);
+		outDisplayM: OUT std_logic_vector(6 downto 0);
+		outDisplayP: OUT std_logic_vector(6 downto 0);
+		outDisplayT1: OUT std_logic_vector(6 downto 0);
+		sensor: IN std_logic;
+		pwm: OUT std_logic;)
+END ENTITY;
+
+ARCHITECTURE arch OF petFeeder is:
+	SIGNAL wholeDisplayInt: INTEGER:= 0;
+	SIGNAL int_bars_per_time: INTEGER:= 0;
+
+	COMPONENT seg7
+		PORT (
+			bcd: IN INTEGER;
+			leds: OUT STD_LOGIC_VECTOR(6 DOWNTO 0)
+		);
+	END COMPONENT;
+
+	COMPONENT gate
+		port ( motorSignal , clk : IN STD_LOGIC ;
+		pwm: OUT STD_LOGIC);
+	END COMPONENT;
+
+BEGIN	
+	wholeDisplayInt <= TO_INTEGER(inCount);
+	int_bars_per_time <= TO_INTEGER(bars_per_time);
+	stage0: seg7 PORT MAP ((wholeDisplayInt mod 10), outDisplayLeft);
+	stage1: seg7 PORT MAP ((wholeDisplayInt / 10), outDisplayRight);
+	stage2: seg7 PORT MAP (16,outDisplayE);
+	stage3: seg7 PORT MAP (16,outDisplayM);
+	stage4: seg7 PORT MAP (16,outDisplayP);
+	stage5: seg7 PORT MAP (16,outDisplayT1);
+	stageCloseInitial: gate PORT MAP('0',clk,pwm)
+	process(sensor):
+		BEGIN
+		IF ((sensor == '0') AND ((wholeDisplayInt - int_bars_per_time) < 0)) THEN
+			--display "EnPTY"
+			stageEmpty0: seg7 PORT MAP (14, outDisplayLeft); --T2
+			stageEmpty1: seg7 PORT MAP (15, outDisplayRight);--Y
+			stageEmpty2: seg7 PORT MAP (10,outDisplayE);
+			stageEmpty3: seg7 PORT MAP (11,outDisplayM);
+			stageEmpty4: seg7 PORT MAP (12,outDisplayP);
+			stageEmpty5: seg7 PORT MAP (13,outDisplayT1);
+			stageCloseEmpty: gate PORT MAP('0',clk,pwm);
+		ELSIF sensor = '0'
+			FOR i IN 0 TO (int_bars_per_time - 1) LOOP
+				wholeDisplayInt <= wholeDisplayInt - 1;
+				stageOpenFirst: gate PORT MAP('1',clk,pwm);
+				stageThenClose: gate PORT MAP('0',clk,pwm);
+			END LOOP
+			--display new count
+			stage00: seg7 PORT MAP ((wholeDisplayInt mod 10), outDisplayLeft);
+			stage01: seg7 PORT MAP ((wholeDisplayInt / 10), outDisplayRight);
+			stage02: seg7 PORT MAP (16,outDisplayE);
+			stage03: seg7 PORT MAP (16,outDisplayM);
+			stage04: seg7 PORT MAP (16,outDisplayP);
+			stage05: seg7 PORT MAP (16,outDisplayT1);
+		END IF
+	END PROCESS
+END ARCHITECTURE arch;

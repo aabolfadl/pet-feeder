@@ -1,0 +1,50 @@
+library ieee;
+use ieee.std_logic_1164.all;
+use work.servo_package.all;
+
+ENTITY gate is 
+port ( motorSignal , clk : IN STD_LOGIC ;
+pwm: OUT STD_LOGIC);
+END gate;
+
+ARCHITECTURE gate_arch of gate is 
+
+constant clk_hz : real := 10.0e6; 
+constant pulse_hz : real := 50.0;
+constant min_pulse_us : real := 500.0; 
+constant max_pulse_us : real := 2500.0; 
+constant step_bits : positive := 8; 
+constant step_count : positive := 2**step_bits;
+signal rotation : integer range 0 to step_count - 1;
+
+BEGIN
+
+PROCESS ( motorSignal ) 
+	BEGIN
+		IF motorSignal = '1' 
+		 then rotation <=127 ; --open
+		ELSE
+		rotation <= 0 ; --closed
+		END IF;
+END PROCESS;
+
+stageServo : servo GENERIC MAP (
+		 clk_hz, pulse_hz, min_pulse_us, max_pulse_us , step_count 
+	)
+	PORT MAP (
+		 clk,'0',rotation, pwm
+	);	
+	
+END gate;
+	
+library ieee;
+use ieee.std_logic_1164.all;
+use ieee.numeric_std.all;
+use ieee.math_real.round;
+
+PACKAGE gate_pkg IS
+COMPONENT gate
+port ( motorSignal , clk : IN STD_LOGIC ;
+pwm: OUT STD_LOGIC);
+END COMPONENT;
+END gate_pkg;
